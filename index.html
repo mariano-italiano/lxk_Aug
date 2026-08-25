@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoRent — Wypożyczalnia samochodów</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --dark: #0f172a;
+      --gray: #64748b;
+      --light: #f1f5f9;
+      --white: #ffffff;
+      --green: #16a34a;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #f8fafc;
+      color: var(--dark);
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* NAVBAR */
+    nav {
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(10px);
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 7%;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .logo {
+      font-size: 25px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .logo span {
+      color: var(--dark);
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 30px;
+      align-items: center;
+    }
+
+    .nav-links a {
+      font-size: 15px;
+      font-weight: 600;
+      color: #334155;
+      transition: .2s;
+    }
+
+    .nav-links a:hover {
+      color: var(--primary);
+    }
+
+    .nav-button {
+      background: var(--primary);
+      color: white !important;
+      padding: 11px 20px;
+      border-radius: 8px;
+    }
+
+    /* HERO */
+    .hero {
+      min-height: 520px;
+      background:
+        linear-gradient(90deg, rgba(15,23,42,.95), rgba(15,23,42,.55)),
+        linear-gradient(135deg, #172554, #2563eb);
+      display: flex;
+      align-items: center;
+      padding: 70px 7%;
+      color: white;
+    }
+
+    .hero-content {
+      max-width: 680px;
+    }
+
+    .hero-badge {
+      display: inline-block;
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.2);
+      padding: 8px 14px;
+      border-radius: 30px;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: clamp(40px, 6vw, 70px);
+      line-height: 1.05;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 span {
+      color: #60a5fa;
+    }
+
+    .hero p {
+      color: #cbd5e1;
+      font-size: 18px;
+      line-height: 1.6;
+      margin-bottom: 30px;
+    }
+
+    /* SEARCH BOX */
+    .search-box {
+      background: white;
+      padding: 20px;
+      border-radius: 15px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr auto;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,.25);
+    }
+
+    .field label {
+      display: block;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      height: 42px;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      padding: 0 10px;
+      outline: none;
+      color: #0f172a;
+      background: white;
+    }
+
+    .search-btn {
+      align-self: end;
+      height: 42px;
+      border: none;
+      background: var(--primary);
+      color: white;
+      padding: 0 22px;
+      border-radius: 7px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    .search-btn:hover {
+      background: var(--primary-dark);
+      transform: translateY(-1px);
+    }
+
+    /* SECTIONS */
+    section {
+      padding: 80px 7%;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      margin-bottom: 35px;
+    }
+
+    .section-header h2 {
+      font-size: 35px;
+      margin-bottom: 8px;
+    }
+
+    .section-header p {
+      color: var(--gray);
+    }
+
+    .view-all {
+      color: var(--primary);
+      font-weight: bold;
+    }
+
+    /* CARS */
+    .cars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 25px;
+    }
+
+    .car-card {
+      background: white;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      transition: .25s;
+    }
+
+    .car-card:hover {
+      transform: translateY(-7px);
+      box-shadow: 0 20px 40px rgba(15,23,42,.12);
+    }
+
+    .car-image {
+      height: 210px;
+      background: linear-gradient(135deg, #dbeafe, #eff6ff);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 80px;
+    }
+
+    .car-info {
+      padding: 22px;
+    }
+
+    .car-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .car-name {
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .car-price {
+      color: var(--primary);
+      font-size: 20px;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    .car-price small {
+      color: var(--gray);
+      font-size: 12px;
+      font-weight: normal;
+    }
+
+    .car-specs {
+      display: flex;
+      gap: 15px;
+      color: var(--gray);
+      font-size: 13px;
+      margin: 15px 0;
+      flex-wrap: wrap;
+    }
+
+    .rent-btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: var(--dark);
+      color: white;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      transition: .2s;
+    }
+
+    .rent-btn:hover {
+      background: var(--primary);
+    }
+
+    /* BENEFITS */
+    .benefits-section {
+      background: var(--dark);
+      color: white;
+    }
+
+    .benefits {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 25px;
+    }
+
+    .benefit {
+      background: #1e293b;
+      padding: 30px;
+      border-radius: 14px;
+    }
+
+    .benefit-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      background: rgba(37,99,235,.2);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      margin-bottom: 18px;
+    }
+
+    .benefit h3 {
+      margin-bottom: 10px;
+    }
+
+    .benefit p {
+      color: #94a3b8;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    /* CTA */
+    .cta {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      text-align: center;
+      border-radius: 25px;
+      margin: 70px 7%;
+      padding: 65px 30px;
+    }
+
+    .cta h2 {
+      font-size: 40px;
+      margin-bottom: 12px;
+    }
+
+    .cta p {
+      color: #dbeafe;
+      margin-bottom: 25px;
+    }
+
+    .cta button {
+      background: white;
+      color: var(--primary);
+      border: none;
+      padding: 14px 28px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 15px;
+    }
+
+    /* FOOTER */
+    footer {
+      background: #020617;
+      color: white;
+      padding: 50px 7% 25px;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 40px;
+      padding-bottom: 40px;
+    }
+
+    footer h3 {
+      margin-bottom: 15px;
+    }
+
+    footer p,
+    footer a {
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    footer a {
+      display: block;
+    }
+
+    footer a:hover {
+      color: white;
+    }
+
+    .copyright {
+      border-top: 1px solid #1e293b;
+      padding-top: 20px;
+      color: #64748b;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    /* MODAL */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2,6,23,.75);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: white;
+      max-width: 500px;
+      width: 100%;
+      border-radius: 18px;
+      padding: 30px;
+      position: relative;
+    }
+
+    .close {
+      position: absolute;
+      right: 20px;
+      top: 15px;
+      border: none;
+      background: none;
+      font-size: 25px;
+      cursor: pointer;
+    }
+
+    .modal-content h2 {
+      margin-bottom: 20px;
+    }
+
+    .modal-content input,
+    .modal-content select {
+      width: 100%;
+      height: 45px;
+      margin-bottom: 12px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+    }
+
+    .confirm {
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 1000px) {
+      .search-box {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .cars {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .benefits {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .footer-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 650px) {
+      nav {
+        padding: 0 5%;
+      }
+
+      .nav-links a:not(.nav-button) {
+        display: none;
+      }
+
+      .hero {
+        padding: 60px 5%;
+      }
+
+      section {
+        padding: 60px 5%;
+      }
+
+      .search-box {
+        grid-template-columns: 1fr;
+      }
+
+      .cars,
+      .benefits,
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .section-header {
+        display: block;
+      }
+
+      .view-all {
+        display: inline-block;
+        margin-top: 10px;
+      }
+
+      .cta {
+        margin: 40px 5%;
+      }
+
+      .cta h2 {
+        font-size: 30px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- NAVBAR -->
+  <nav>
+    <div class="logo">Auto<span>Rent</span></div>
+
+    <div class="nav-links">
+      <a href="#auta">Samochody</a>
+      <a href="#dlaczego">Dlaczego my?</a>
+      <a href="#kontakt">Kontakt</a>
+      <a href="#auta" class="nav-button">Wypożycz auto</a>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero">
+    <div class="hero-content">
+
+      <div class="hero-badge">
+        🚗 Ponad 250 samochodów dostępnych od ręki
+      </div>
+
+      <h1>
+        Znajdź auto na<br>
+        <span>każdą podróż.</span>
+      </h1>
+
+      <p>
+        Wynajmij samochód szybko, wygodnie i bez zbędnych formalności.
+        Samochody miejskie, SUV-y, premium oraz auta dostawcze.
+      </p>
+
+      <div class="search-box">
+
+        <div class="field">
+          <label>Miejsce odbioru</label>
+          <input type="text" id="location" placeholder="np. Warszawa">
+        </div>
+
+        <div class="field">
+          <label>Odbiór</label>
+          <input type="date" id="pickup">
+        </div>
+
+        <div class="field">
+          <label>Zwrot</label>
+          <input type="date" id="return">
+        </div>
+
+        <div class="field">
+          <label>Typ auta</label>
+          <select id="type">
+            <option>Wszystkie</option>
+            <option>Miejski</option>
+            <option>SUV</option>
+            <option>Premium</option>
+            <option>Dostawczy</option>
+          </select>
+        </div>
+
+        <button class="search-btn" onclick="searchCars()">
+          Szukaj
+        </button>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- CARS -->
+  <section id="auta">
+
+    <div class="section-header">
+      <div>
+        <h2>Popularne samochody</h2>
+        <p>Wybierz samochód dopasowany do Twoich potrzeb.</p>
+      </div>
+
+      <a href="#" class="view-all">Zobacz wszystkie →</a>
+    </div>
+
+    <div class="cars">
+
+      <!-- CAR 1 -->
+      <div class="car-card" data-type="Miejski">
+
+        <div class="car-image">
+          🚘
+        </div>
+
+        <div class="car-info">
+
+          <div class="car-top">
+            <div class="car-name">Toyota Corolla</div>
+            <div class="car-price">129 zł <small>/ dzień</small></div>
+          </div>
+
+          <div class="car-specs">
+            <span>⛽ Benzyna</span>
+            <span>⚙️ Automat</span>
+            <span>👤 5 osób</span>
+          </div>
+
+          <button class="rent-btn" onclick="openModal('Toyota Corolla')">
+            Wynajmij
+          </button>
+
+        </div>
+      </div>
+
+      <!-- CAR 2 -->
+      <div class="car-card" data-type="SUV">
+
+        <div class="car-image">
+          🚙
+        </div>
+
+        <div class="car-info">
+
+          <div class="car-top">
+            <div class="car-name">BMW X3</div>
+            <div class="car-price">249 zł <small>/ dzień</small></div>
+          </div>
+
+          <div class="car-specs">
+            <span>⛽ Diesel</span>
+            <span>⚙️ Automat</span>
+            <span>👤 5 osób</span>
+          </div>
+
+          <button class="rent-btn" onclick="openModal('BMW X3')">
+            Wynajmij
+          </button>
+
+        </div>
+      </div>
+
+      <!-- CAR 3 -->
+      <div class="car-card" data-type="Premium">
+
+        <div class="car-image">
+          🏎️
+        </div>
+
+        <div class="car-info">
+
+          <div class="car-top">
+            <div class="car-name">Mercedes C-Class</div>
+            <div class="car-price">299 zł <small>/ dzień</small></div>
+          </div>
+
+          <div class="car-specs">
+            <span>⛽ Benzyna</span>
+            <span>⚙️ Automat</span>
+            <span>👤 5 osób</span>
+          </div>
+
+          <button class="rent-btn" onclick="openModal('Mercedes C-Class')">
+            Wynajmij
+          </button>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- BENEFITS -->
+  <section class="benefits-section" id="dlaczego">
+
+    <div class="section-header">
+      <div>
+        <h2>Dlaczego AutoRent?</h2>
+        <p style="color:#94a3b8;">
+          Prosty wynajem bez niepotrzebnych komplikacji.
+        </p>
+      </div>
+    </div>
+
+    <div class="benefits">
+
+      <div class="benefit">
+        <div class="benefit-icon">⚡</div>
+        <h3>Szybka rezerwacja</h3>
+        <p>
+          Zarezerwuj samochód online w kilka minut.
+        </p>
+      </div>
+
+      <div class="benefit">
+        <div class="benefit-icon">💳</div>
+        <h3>Przejrzyste ceny</h3>
+        <p>
+          Bez ukrytych opłat. Widzisz cenę przed rezerwacją.
+        </p>
+      </div>
+
+      <div class="benefit">
+        <div class="benefit-icon">🛡️</div>
+        <h3>Bezpieczeństwo</h3>
+        <p>
+          Wszystkie samochody są regularnie serwisowane.
+        </p>
+      </div>
+
+      <div class="benefit">
+        <div class="benefit-icon">📞</div>
+        <h3>Wsparcie 24/7</h3>
+        <p>
+          Nasz zespół jest dostępny przez całą dobę.
+        </p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <div class="cta">
+
+    <h2>Gotowy na swoją podróż?</h2>
+
+    <p>
+      Wybierz samochód i ruszaj w drogę.
+    </p>
+
+    <button onclick="document.getElementById('auta').scrollIntoView({behavior:'smooth'})">
+      Przeglądaj samochody
+    </button>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer id="kontakt">
+
+    <div class="footer-grid">
+
+      <div>
+        <div class="logo">Auto<span style="color:white;">Rent</span></div>
+
+        <p style="margin-top:15px;">
+          Nowoczesna wypożyczalnia samochodów.
+          Prosty i wygodny wynajem aut w całej Polsce.
+        </p>
+      </div>
+
+      <div>
+        <h3>Firma</h3>
+        <a href="#">O nas</a>
+        <a href="#">Nasza flota</a>
+        <a href="#">Oddziały</a>
+      </div>
+
+      <div>
+        <h3>Pomoc</h3>
+        <a href="#">FAQ</a>
+        <a href="#">Regulamin</a>
+        <a href="#">Kontakt</a>
+      </div>
+
+      <div>
+        <h3>Kontakt</h3>
+        <p>📍 Warszawa</p>
+        <p>📞 +48 500 600 700</p>
+        <p>✉️ kontakt@autorent.pl</p>
+      </div>
+
+    </div>
+
+    <div class="copyright">
+      © 2026 AutoRent. Wszystkie prawa zastrzeżone.
+    </div>
+
+  </footer>
+
+  <!-- MODAL -->
+  <div class="modal" id="modal">
+
+    <div class="modal-content">
+
+      <button class="close" onclick="closeModal()">×</button>
+
+      <h2>Rezerwacja samochodu</h2>
+
+      <p id="selectedCar" style="color:#64748b; margin-bottom:20px;"></p>
+
+      <input type="text" placeholder="Imię i nazwisko">
+
+      <input type="email" placeholder="Adres e-mail">
+
+      <input type="tel" placeholder="Numer telefonu">
+
+      <input type="date">
+
+      <input type="date">
+
+      <button class="confirm" onclick="confirmReservation()">
+        Potwierdź rezerwację
+      </button>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    function openModal(car) {
+      document.getElementById("modal").classList.add("active");
+      document.getElementById("selectedCar").innerText =
+        "Wybrany samochód: " + car;
+    }
+
+    function closeModal() {
+      document.getElementById("modal").classList.remove("active");
+    }
+
+    function confirmReservation() {
+      alert("Dziękujemy! Twoja rezerwacja została wysłana.");
+      closeModal();
+    }
+
+    function searchCars() {
+
+      const location =
+        document.getElementById("location").value;
+
+      const type =
+        document.getElementById("type").value;
+
+      const cars =
+        document.querySelectorAll(".car-card");
+
+      cars.forEach(car => {
+
+        if (
+          type === "Wszystkie" ||
+          car.dataset.type === type
+        ) {
+          car.style.display = "block";
+        } else {
+          car.style.display = "none";
+        }
+
+      });
+
+      document.getElementById("auta").scrollIntoView({
+        behavior: "smooth"
+      });
+
+      if (location) {
+        console.log("Wyszukiwanie dla:", location);
+      }
+    }
+
+    document.getElementById("modal").addEventListener("click", function(e) {
+      if (e.target === this) {
+        closeModal();
+      }
+    });
+
+  </script>
+
+</body>
+</html>
+
