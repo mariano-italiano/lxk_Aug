@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    run: ubuntu-pod
+    test: label1
+    test2: label12
+  name: ubuntu-pod
+spec:
+  containers:
+  - image: ubuntu
+    name: ubuntu-pod
+    resources: {}
+    command: ['sh', '-c', 'tail -F /tmp/test']
+  dnsPolicy: ClusterFirst
+  restartPolicy: Always
+status: {}
