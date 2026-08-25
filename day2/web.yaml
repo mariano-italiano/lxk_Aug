@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  labels:
+    app: web-svc
+spec:
+  initContainers:
+  - name: svc-check
+    image: nicolaka/netshoot
+    command: ['sh', '-c', 'until nslookup web-svc; do echo waiting for web-svc to start; sleep 3; done'] 
+  containers:
+  - name: nginx
+    image: nginx:1.19.1

@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: load-generator
+  name: load-generator
+spec:
+  replicas: 5
+  selector:
+    matchLabels:
+      app: load-generator
+  strategy: {}
+  template:
+    metadata:
+      labels:
+        app: load-generator
+    spec:
+      containers:
+      - image: busybox:1.28
+        name: busybox
+        resources: {}
+        command: ['sh', '-c' ,'while sleep 0.01; do wget -q -O- http://php-apache; done']
+status: {}
