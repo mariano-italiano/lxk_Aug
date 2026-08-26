@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cm-pod
+spec:
+  containers:
+  - name: web 
+    image: nginx
+    env:
+    - name: RUNTIME
+      valueFrom:
+        configMapKeyRef:
+          name: from-env-file
+          key: APP_RUNTIME
+    envFrom:
+    - configMapRef:
+        name: my-configmap

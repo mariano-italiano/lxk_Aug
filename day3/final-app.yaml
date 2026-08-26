@@ -1,0 +1,398 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: voting
+---
+# Baza: Redis jako StatefulSet z volumeClaimTemplates (default StorageClass)
+# Wymaga Secreta "redis-auth" z kluczem "password" - tworzony imperatywnie, patrz README.md
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: voting
+  labels:
+    app: redis
+spec:
+  clusterIP: None          # headless Service dla StatefulSet
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  namespace: voting
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args:
+            - --requirepass
+            - $(REDIS_PASSWORD)   # ekspansja zmiennej env przez kubelet
+            - --appendonly
+            - "yes"
+            - --dir
+            - /data
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
+          ports:
+            - containerPort: 6379
+              name: redis
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - redis-cli -a "$REDIS_PASSWORD" ping | grep PONG
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        # brak storageClassName => default StorageClass (w k3s: local-path)
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Konfiguracja aplikacji (nie-sekretna) + kod backendu
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: voting
+data:
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  VOTE_OPTIONS: "Kubernetes KUBEADM,Kubernetes Openshift"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-code
+  namespace: voting
+data:
+  app.py: |
+    import os, socket
+    from flask import Flask, jsonify, request
+    import redis
+
+    app = Flask(__name__)
+    r = redis.Redis(
+        host=os.environ.get("REDIS_HOST", "redis"),
+        port=int(os.environ.get("REDIS_PORT", "6379")),
+        password=os.environ.get("REDIS_PASSWORD"),
+        decode_responses=True,
+    )
+    OPTIONS = [o.strip() for o in os.environ.get("VOTE_OPTIONS", "A,B").split(",")]
+    POD = socket.gethostname()
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok", "served_by": POD}
+
+    @app.get("/api/results")
+    def results():
+        counts = {o: int(r.get(f"votes:{o}") or 0) for o in OPTIONS}
+        return jsonify({"options": OPTIONS, "counts": counts, "served_by": POD})
+
+    @app.post("/api/vote")
+    def vote():
+        choice = (request.get_json(silent=True) or {}).get("choice")
+        if choice not in OPTIONS:
+            return jsonify({"error": "invalid choice"}), 400
+        r.incr(f"votes:{choice}")
+        return jsonify({"ok": True, "served_by": POD})
+
+    app.run(host="0.0.0.0", port=5000)
+---
+# Backend: Flask API (2 repliki - demo load balancingu przez Service)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: voting
+  labels:
+    app: backend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: api
+          image: python:3.12-slim
+          command: ["sh", "-c"]
+          args:
+            - pip install --quiet --no-cache-dir flask redis && exec python /app/app.py
+          envFrom:
+            - configMapRef:
+                name: app-config
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
+          ports:
+            - containerPort: 5000
+              name: http
+          volumeMounts:
+            - name: code
+              mountPath: /app
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 5000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+      volumes:
+        - name: code
+          configMap:
+            name: backend-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: voting
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+# Strona frontendu trzymana w ConfigMap i montowana do nginx
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-html
+  namespace: voting
+data:
+  index.html: |
+    <!doctype html>
+    <html lang="pl">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>CKA Live Voting</title>
+      <style>
+        body { font-family: system-ui, sans-serif; background: #1a1d29; color: #eee;
+               display: flex; flex-direction: column; align-items: center; padding: 2rem; }
+        h1 { font-size: 2rem; }
+        .buttons { display: flex; gap: 2rem; margin: 2rem 0; }
+        button { font-size: 1.5rem; padding: 1rem 2.5rem; border: none; border-radius: 12px;
+                 cursor: pointer; color: #fff; transition: transform .1s; }
+        button:active { transform: scale(.95); }
+        #btn0 { background: #326ce5; }
+        #btn1 { background: #0db7ed; }
+        .bar-wrap { width: min(600px, 90vw); margin: .5rem 0; }
+        .bar-label { display: flex; justify-content: space-between; margin-bottom: .2rem; }
+        .bar { height: 28px; border-radius: 6px; background: #333a52; overflow: hidden; }
+        .bar-fill { height: 100%; width: 0%; transition: width .4s; }
+        #fill0 { background: #326ce5; }
+        #fill1 { background: #0db7ed; }
+        footer { margin-top: 2rem; color: #888; font-size: .9rem; }
+      </style>
+    </head>
+    <body>
+      <h1>🗳️ Głosowanie: Kubernetes vs Docker Swarm</h1>
+      <div class="buttons">
+        <button id="btn0"></button>
+        <button id="btn1"></button>
+      </div>
+      <div id="results"></div>
+      <footer>Odpowiedź obsłużył pod: <b id="pod">?</b> &middot; suma głosów: <b id="total">0</b></footer>
+      <script>
+        let options = [];
+        async function refresh() {
+          const res = await fetch('/api/results');
+          const data = await res.json();
+          options = data.options;
+          const total = Object.values(data.counts).reduce((a, b) => a + b, 0);
+          document.getElementById('btn0').textContent = options[0];
+          document.getElementById('btn1').textContent = options[1];
+          document.getElementById('results').innerHTML = options.map((o, i) => {
+            const c = data.counts[o];
+            const pct = total ? Math.round(100 * c / total) : 0;
+            return `<div class="bar-wrap"><div class="bar-label"><span>${o}</span><span>${c} (${pct}%)</span></div>
+                    <div class="bar"><div class="bar-fill" id="fill${i}" style="width:${pct}%"></div></div></div>`;
+          }).join('');
+          document.getElementById('pod').textContent = data.served_by;
+          document.getElementById('total').textContent = total;
+        }
+        async function vote(i) {
+          await fetch('/api/vote', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({choice: options[i]})
+          });
+          refresh();
+        }
+        document.getElementById('btn0').onclick = () => vote(0);
+        document.getElementById('btn1').onclick = () => vote(1);
+        refresh();
+        setInterval(refresh, 2000);
+      </script>
+    </body>
+    </html>
+---
+# Frontend: nginx serwujący statyczny HTML z ConfigMapy
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: voting
+  labels:
+    app: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+              name: http
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+      volumes:
+        - name: html
+          configMap:
+            name: frontend-html
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: voting
+spec:
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+---
+# Ingress (Traefik): HTTPS na 443, HTTP (80) przekierowany na HTTPS
+# Wymaga Secreta TLS "voting-tls" - tworzony imperatywnie, patrz README.md
+#
+# Middleware Traefika: przekierowanie na https
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: voting
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+# Glowny Ingress: tylko 443 (websecure), TLS z Secreta
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voting
+  namespace: voting
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - voting.109.199.110.179.nip.io
+      secretName: voting-tls
+  rules:
+    - host: voting.109.199.110.179.nip.io
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 5000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+---
+# Ingress na porcie 80 (web): tylko przekierowuje na HTTPS przez middleware
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voting-redirect
+  namespace: voting
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: voting-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: voting.192.168.1.125.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

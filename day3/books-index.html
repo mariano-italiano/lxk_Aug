@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BookVerse - Portal Książek</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    font-family: "Segoe UI", sans-serif;
+}
+
+body {
+    margin: 0;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    color: white;
+}
+
+header {
+    padding: 30px;
+    text-align: center;
+    background: rgba(0,0,0,.25);
+}
+
+h1 {
+    font-size: 45px;
+    margin: 0;
+}
+
+.search {
+    margin:20px auto;
+    max-width:500px;
+}
+
+input {
+    width:100%;
+    padding:15px;
+    border-radius:30px;
+    border:none;
+    font-size:18px;
+}
+
+.container {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+    gap:20px;
+    padding:30px;
+}
+
+.card {
+    background:white;
+    color:#333;
+    border-radius:20px;
+    padding:20px;
+    box-shadow:0 10px 30px #0005;
+    transition:.4s;
+}
+
+.card:hover {
+    transform:translateY(-10px) rotate(1deg);
+}
+
+.cover {
+    height:180px;
+    border-radius:15px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:70px;
+    background:linear-gradient(45deg,#ff9a9e,#fad0c4);
+}
+
+button {
+    border:none;
+    background:#764ba2;
+    color:white;
+    padding:10px 20px;
+    border-radius:20px;
+    cursor:pointer;
+}
+
+.favorite {
+    background:#ff4081;
+}
+
+footer {
+    text-align:center;
+    padding:20px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>📚 BookVerse</h1>
+<p>Kolorowy portal dla miłośników książek</p>
+
+<div class="search">
+<input id="search" placeholder="Szukaj książki..." onkeyup="searchBooks()">
+</div>
+</header>
+
+
+<section class="container" id="books"></section>
+
+
+<footer>
+✨ Odkrywaj nowe historie każdego dnia ✨
+</footer>
+
+
+<script>
+
+const books=[
+{
+title:"Harry Potter",
+author:"J.K. Rowling",
+genre:"Fantasy",
+emoji:"🧙"
+},
+{
+title:"Mały Książę",
+author:"Antoine de Saint-Exupéry",
+genre:"Przygoda",
+emoji:"🌟"
+},
+{
+title:"Władca Pierścieni",
+author:"J.R.R. Tolkien",
+genre:"Fantasy",
+emoji:"💍"
+},
+{
+title:"Duma i Uprzedzenie",
+author:"Jane Austen",
+genre:"Romans",
+emoji:"🌹"
+}
+];
+
+
+function showBooks(list){
+
+let area=document.getElementById("books");
+
+area.innerHTML="";
+
+list.forEach(book=>{
+
+area.innerHTML+=`
+
+<div class="card">
+
+<div class="cover">
+${book.emoji}
+</div>
+
+<h2>${book.title}</h2>
+
+<p>✍️ ${book.author}</p>
+
+<p>📖 ${book.genre}</p>
+
+<button onclick="fav(this)">
+❤️ Ulubiona
+</button>
+
+</div>
+
+`;
+
+});
+
+}
+
+
+function searchBooks(){
+
+let text=document
+.getElementById("search")
+.value
+.toLowerCase();
+
+
+let result=books.filter(b=>
+b.title.toLowerCase().includes(text)
+||
+b.author.toLowerCase().includes(text)
+);
+
+
+showBooks(result);
+
+}
+
+
+function fav(btn){
+
+btn.classList.toggle("favorite");
+
+btn.innerHTML =
+btn.classList.contains("favorite")
+?
+"⭐ Dodano"
+:
+"❤️ Ulubiona";
+
+}
+
+
+showBooks(books);
+
+</script>
+
+</body>
+</html>
+
